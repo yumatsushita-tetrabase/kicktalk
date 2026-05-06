@@ -20,7 +20,7 @@ export default async function TeacherDetailPage({
   if (!profile) notFound();
 
   const name =
-    (profile.users as { display_name: string } | null)?.display_name ?? "講師";
+    (profile.users as unknown as { display_name: string } | null)?.display_name ?? "講師";
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">

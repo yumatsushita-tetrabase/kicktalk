@@ -27,7 +27,7 @@ export default async function WaitingTeachersPage() {
         <ul className="space-y-3">
           {teachers.map((t) => {
             const name =
-              (t.users as { display_name: string } | null)?.display_name ?? "講師";
+              (t.users as unknown as { display_name: string } | null)?.display_name ?? "講師";
             const bioExcerpt = t.bio ? t.bio.slice(0, 60) + (t.bio.length > 60 ? "…" : "") : "";
             return (
               <li key={t.id}>

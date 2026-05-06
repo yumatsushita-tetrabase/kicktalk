@@ -32,7 +32,5 @@ export async function getRedirectPathForUser(userId: string): Promise<string> {
     return profile.status === "approved" ? "/teacher" : "/teacher/pending";
   }
 
-  if (user.role === "student") return "/student";
-
   return "/onboarding/role";
 }

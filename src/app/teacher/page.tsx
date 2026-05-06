@@ -1,9 +1,11 @@
 export const dynamic = "force-dynamic";
 
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { setWaiting } from "./actions";
 import { AutoRefresh } from "./_components/AutoRefresh";
+import { logout } from "@/app/actions/auth";
 
 export default async function TeacherHomePage() {
   const supabase = await createClient();
@@ -40,9 +42,16 @@ export default async function TeacherHomePage() {
     <div className="min-h-screen bg-gray-50 p-6">
       {isWaiting && <AutoRefresh />}
 
-      <h1 className="text-xl font-bold mb-1">
-        こんにちは、{userData?.display_name ?? "講師"} さん
-      </h1>
+      <div className="flex items-center justify-between mb-1">
+        <h1 className="text-xl font-bold">
+          こんにちは、{userData?.display_name ?? "講師"} さん
+        </h1>
+        <form action={logout}>
+          <button type="submit" className="text-xs text-gray-400 border border-gray-200 rounded-lg px-3 py-1">
+            ログアウト
+          </button>
+        </form>
+      </div>
       <p className="text-sm text-gray-500 mb-8">
         単価: {profile.rate_per_min ?? "—"}円/分
       </p>
@@ -81,6 +90,21 @@ export default async function TeacherHomePage() {
           {isWaiting ? "待機を終了する" : "待機を開始する"}
         </button>
       </form>
+
+      <div className="grid grid-cols-2 gap-3 mt-6">
+        <Link
+          href="/teacher/earnings"
+          className="block bg-white rounded-xl p-4 border border-gray-100 shadow-sm text-center"
+        >
+          <p className="text-sm font-semibold text-gray-700">売上確認</p>
+        </Link>
+        <Link
+          href="/teacher/profile"
+          className="block bg-white rounded-xl p-4 border border-gray-100 shadow-sm text-center"
+        >
+          <p className="text-sm font-semibold text-gray-700">プロフィール編集</p>
+        </Link>
+      </div>
     </div>
   );
 }

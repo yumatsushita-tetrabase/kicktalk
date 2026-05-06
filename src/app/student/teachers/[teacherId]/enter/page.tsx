@@ -32,9 +32,9 @@ export default async function EnterConfirmPage({
   if (!profile || !profile.is_waiting) notFound();
 
   const name =
-    (profile.users as { display_name: string } | null)?.display_name ?? "講師";
+    (profile.users as unknown as { display_name: string } | null)?.display_name ?? "講師";
   const packMinutes =
-    (member?.households as { pack_minutes_remaining: number } | null)
+    (member?.households as unknown as { pack_minutes_remaining: number } | null)
       ?.pack_minutes_remaining ?? null;
 
   const action = enterSession.bind(null, teacherId);

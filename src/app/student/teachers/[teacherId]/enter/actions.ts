@@ -1,9 +1,14 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 export async function enterSession(teacherId: string) {
+  const cookieStore = await cookies();
+  const studentProfileId = cookieStore.get("hkt_student")?.value;
+  if (!studentProfileId) redirect("/parent");
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -21,25 +26,21 @@ export async function enterSession(teacherId: string) {
     redirect(`/student/teachers/${teacherId}?error=not_waiting`);
   }
 
-  // 生徒の household を取得
-  const { data: member, error: memberError } = await supabase
-    .from("household_members")
+  // student_profile の household を取得
+  const { data: studentProfile } = await supabase
+    .from("student_profiles")
     .select("household_id")
-    .eq("user_id", user.id)
-    .eq("role", "student")
+    .eq("id", studentProfileId)
     .maybeSingle();
 
-  console.error("[enterSession] user.id:", user.id);
-  console.error("[enterSession] member:", member, "memberError:", memberError);
-
-  if (!member) redirect("/student?error=no_household");
+  if (!studentProfile) redirect("/parent");
 
   // セッション作成
   const { data: session, error } = await supabase
     .from("sessions")
     .insert({
-      household_id: member.household_id,
-      student_id: user.id,
+      household_id: studentProfile.household_id,
+      student_id: studentProfileId,
       teacher_id: teacherId,
       rate_per_min: profile.rate_per_min,
       status: "in_room",
@@ -49,7 +50,6 @@ export async function enterSession(teacherId: string) {
 
   if (error || !session) redirect(`/student/teachers/${teacherId}?error=session_failed`);
 
-  // 入室イベント記録
   await supabase.from("session_events").insert({
     session_id: session.id,
     event_type: "entered",

@@ -1,54 +1,66 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createLiveKitToken } from "@/lib/livekit/server";
-
-// LiveKit トークン発行エンドポイント
-//
-// ============================================================
-// 責務の分離（重要）:
-//   このエンドポイントは LiveKit への接続情報を返すのみ。
-//   課金の開始・停止・説明時間の計測はこのエンドポイントでは行わない。
-//   session 状態の管理はアプリ側の sessions テーブルで行う。
-// ============================================================
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id: sessionId } = await params;
-
   const supabase = await createClient();
 
-  // TODO: 認証済みユーザーの取得
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // TODO: sessions テーブルから session を取得し、以下を検証する
-  //   1. session が存在するか
-  //   2. リクエストユーザーが session の student_id または teacher_id と一致するか
-  //   3. session の status が ended でないか
-  //   4. household のパック残高が十分か（student の場合）
+  // 講師 or 生徒モードの親のどちらかであることを確認
+  const cookieStore = await cookies();
+  const studentProfileId = cookieStore.get("hkt_student")?.value;
 
-  // TODO: user.role に応じてトークンの権限を調整する
-  //   student: canPublish = true（音声・映像送信）
-  //   teacher: canPublish = true（音声・映像送信）
+  const { data: session } = await supabase
+    .from("sessions")
+    .select("id, teacher_id, student_id")
+    .eq("id", sessionId)
+    .neq("status", "ended")
+    .maybeSingle();
 
-  const roomName = `session_${sessionId}`;
+  if (!session) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const isTeacher = session.teacher_id === user.id;
+  const isStudentParent = studentProfileId && session.student_id === studentProfileId;
+
+  if (!isTeacher && !isStudentParent) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // 表示名取得
+  const { data: userProfile } = await supabase
+    .from("users")
+    .select("display_name")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  let participantName = userProfile?.display_name ?? user.email ?? user.id;
+
+  // 生徒モードの場合は生徒名を使う
+  if (isStudentParent && studentProfileId) {
+    const { data: sp } = await supabase
+      .from("student_profiles")
+      .select("name")
+      .eq("id", studentProfileId)
+      .maybeSingle();
+    if (sp?.name) participantName = sp.name;
+  }
 
   const token = await createLiveKitToken({
-    roomName,
-    participantIdentity: user.id,
-    participantName: user.email ?? user.id,
+    roomName: `session_${sessionId}`,
+    participantIdentity: isStudentParent ? `student_${studentProfileId}` : user.id,
+    participantName,
   });
 
-  return NextResponse.json({
-    token,
-    wsUrl: process.env.LIVEKIT_WS_URL,
-  });
+  return NextResponse.json({ token, wsUrl: process.env.LIVEKIT_WS_URL });
 }
